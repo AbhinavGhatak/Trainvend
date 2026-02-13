@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrainVend - Skills</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Courier New', monospace; background: #000; color: #fff; min-height: 100vh; padding: 40px 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid #333; }
+        .header h1 { font-size: 2em; letter-spacing: 4px; }
+        
+        .loading { text-align: center; padding: 60px; }
+        .loading.hidden { display: none; }
+        
+        .spinner { border: 3px solid #333; border-top: 3px solid #2d8a2d; border-radius: 50%; width: 60px; height: 60px; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .progress-container { max-width: 600px; margin: 30px auto; }
+        .progress-bar { width: 100%; height: 35px; background: #111; border: 2px solid #333; position: relative; overflow: hidden; border-radius: 4px; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #1a5a1a 0%, #2d8a2d 100%); width: 0%; transition: width 0.5s ease; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1em; font-weight: bold; }
+        .progress-text { margin-top: 15px; color: #2d8a2d; font-size: 1em; text-align: center; font-weight: bold; }
+        
+        .stage-info { margin-top: 10px; color: #666; font-size: 0.85em; text-align: center; }
+        
+        .results { display: none; }
+        .results.active { display: block; }
+        
+        .section { border: 1px solid #333; padding: 30px; margin-bottom: 40px; }
+        .section-title { font-size: 1.5em; margin-bottom: 30px; text-transform: uppercase; letter-spacing: 2px; border-bottom: 1px solid #333; padding-bottom: 15px; }
+        
+        .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 15px; max-height: 600px; overflow-y: auto; }
+        .skill-item { background: #0a0a0a; padding: 20px; border: 1px solid #222; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s; }
+        .skill-item:hover { border-color: #2d8a2d; background: #111; }
+        .skill-name { font-size: 1.1em; }
+        .skill-count { background: #1a5a1a; padding: 8px 20px; border-radius: 4px; font-weight: bold; font-size: 1.2em; min-width: 50px; text-align: center; }
+        
+        .btn { background: #333; color: #fff; padding: 12px 30px; border: 1px solid #555; cursor: pointer; font-size: 0.9em; text-transform: uppercase; letter-spacing: 2px; font-family: 'Courier New', monospace; text-decoration: none; display: inline-block; transition: all 0.3s; }
+        .btn:hover { background: #555; border-color: #888; }
+        
+        .nav-buttons { text-align: center; margin-top: 30px; }
+        .error { background: #1a0000; color: #ff4444; padding: 20px; margin: 20px 0; border: 1px solid #440000; text-align: center; display: none; }
+        .error.active { display: block; }
+        
+        .stats-summary { text-align: center; margin-bottom: 20px; padding: 20px; background: #0a0a0a; border: 1px solid #333; }
+        .stats-summary .stat { display: inline-block; margin: 0 20px; }
+        .stats-summary .stat-number { font-size: 2em; color: #2d8a2d; }
+        .stats-summary .stat-label { font-size: 0.9em; color: #888; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>TRAINVEND</h1>
+            <p>SKILL DEMAND ANALYSIS</p>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="font-size: 1.3em; margin-bottom: 10px; color: #2d8a2d;">ANALYZING SKILLS</p>
+            <p style="font-size: 0.9em; color: #666; margin-bottom: 30px;">Extracting and verifying technical skills from vendor messages</p>
+            
+            <div class="progress-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+                <div class="progress-text" id="progressText">Initializing extraction...</div>
+                <div class="stage-info" id="stageInfo">Preparing vendor data</div>
+            </div>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="results" id="results">
+            <div class="stats-summary">
+                <div class="stat">
+                    <div class="stat-number" id="skillCount">0</div>
+                    <div class="stat-label">Unique Skills</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number" id="vendorCount">0</div>
+                    <div class="stat-label">Vendors Analyzed</div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <h2 class="section-title">Skills in Demand</h2>
+                <div class="skill-grid" id="skillGrid"></div>
+            </div>
+            
+            <div class="nav-buttons">
+                <a href="/" class="btn">← BACK TO CLASSIFICATION</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let progressInterval;
+        let simulatedProgress = 0;
+        
+        window.addEventListener('load', extractSkills);
+
+        function simulateProgress() {
+            // Simulate progress from 0 to 95% over ~15 seconds
+            const increment = 95 / 150; // 150 steps to reach 95%
+            
+            progressInterval = setInterval(() => {
+                simulatedProgress += increment;
+                
+                if (simulatedProgress >= 95) {
+                    simulatedProgress = 95;
+                    clearInterval(progressInterval);
+                }
+                
+                updateProgress(simulatedProgress);
+            }, 100); // Update every 100ms
+        }
+        
+        function updateProgress(percent) {
+            const fill = document.getElementById('progressFill');
+            const text = document.getElementById('progressText');
+            const stage = document.getElementById('stageInfo');
+            
+            const rounded = Math.round(percent);
+            fill.style.width = rounded + '%';
+            fill.textContent = rounded + '%';
+            
+            // Update messages based on progress
+            if (percent < 30) {
+                text.textContent = 'Extracting skills from vendor messages...';
+                stage.textContent = 'Phase 1: Pattern matching and extraction';
+            } else if (percent < 60) {
+                text.textContent = 'Normalizing and merging similar skills...';
+                stage.textContent = 'Phase 2: Deduplication and normalization';
+            } else if (percent < 90) {
+                text.textContent = 'AI Guard verifying skills...';
+                stage.textContent = 'Phase 3: Filtering garbage and validating';
+            } else if (percent < 100) {
+                text.textContent = 'Finalizing results...';
+                stage.textContent = 'Almost done!';
+            } else {
+                text.textContent = 'Complete!';
+                stage.textContent = 'Extraction successful ✓';
+            }
+        }
+
+        async function extractSkills() {
+            // Start simulated progress
+            simulateProgress();
+            
+            try {
+                const response = await fetch('/extract-skills', {
+                    method: 'POST'
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const {done, value} = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, {stream: true});
+                    const lines = buffer.split('\n\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = JSON.parse(line.slice(6));
+                            
+                            if (data.error) {
+                                clearInterval(progressInterval);
+                                showError(data.error);
+                                return;
+                            }
+                            
+                            if (data.progress !== undefined) {
+                                // Real progress received
+                                clearInterval(progressInterval);
+                                updateProgress(data.progress);
+                            } else if (data.skills) {
+                                // Final result
+                                clearInterval(progressInterval);
+                                updateProgress(100);
+                                
+                                setTimeout(() => {
+                                    displaySkills(data.skills);
+                                    document.getElementById('loading').classList.add('hidden');
+                                }, 500);
+                                return;
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                clearInterval(progressInterval);
+                showError('ERROR: ' + error.message);
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+
+        function displaySkills(skills) {
+            const grid = document.getElementById('skillGrid');
+            
+            // Update stats
+            document.getElementById('skillCount').textContent = skills.length;
+            
+            if (skills.length === 0) {
+                grid.innerHTML = '<p style="padding: 40px; text-align: center; color: #666;">NO SKILLS DETECTED</p>';
+            } else {
+                grid.innerHTML = skills.map(item => `
+                    <div class="skill-item">
+                        <span class="skill-name">${escapeHtml(item.skill)}</span>
+                        <span class="skill-count">${item.count}</span>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('results').classList.add('active');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showError(msg) {
+            document.getElementById('error').textContent = msg;
+            document.getElementById('error').classList.add('active');
+            document.getElementById('results').classList.add('active');
+        }
+    </script>
+</body>
+</html>
